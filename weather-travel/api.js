@@ -1,7 +1,6 @@
-const API_KEY = 'YOUR_OPENWEATHERMAP_API_KEY';
-const BASE_URL = 'https://api.openweathermap.org/data/2.5';
-const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast';
-const EXCHANGE_RATE_URL = 'https://api.frankfurter.dev/v1';
+const OPEN_METEO_URL = '/api/weather/open-meteo';
+const EXCHANGE_RATE_URL = '/api/currencies';
+let serverConfigRequest;
 
 const openMeteoCondition = (code) => {
     if (code >= 95) return {
@@ -30,18 +29,29 @@ const openMeteoCondition = (code) => {
     };
 };
 
+async function getServerConfig() {
+    if (!serverConfigRequest) {
+        serverConfigRequest = fetch('/api/config')
+            .then((response) => {
+                if (!response.ok) throw new Error('Backend configuration is unavailable.');
+                return response.json();
+            })
+            .catch((error) => {
+                serverConfigRequest = undefined;
+                throw error;
+            });
+    }
+    return serverConfigRequest;
+}
+
 async function request(path, params) {
-    if (API_KEY === 'YOUR_OPENWEATHERMAP_API_KEY') throw new Error('Add your OpenWeatherMap API key in weather-travel/api.js.');
-    const query = new URLSearchParams({
-        ...params,
-        appid: API_KEY
-    });
-    const response = await fetch(`${BASE_URL}/${path}?${query}`);
+    const query = new URLSearchParams(params);
+    const response = await fetch(`/api/weather/openweather/${path}?${query}`);
     if (!response.ok) throw new Error('Weather service could not find that place.');
     return response.json();
 }
 
-export const getWeatherByCity = (city, units = 'metric') => API_KEY !== 'YOUR_OPENWEATHERMAP_API_KEY' ?
+export const getWeatherByCity = async (city, units = 'metric') => (await getServerConfig()).openWeatherConfigured ?
     Promise.all([request('weather', {
         q: city,
         units
@@ -51,7 +61,7 @@ export const getWeatherByCity = (city, units = 'metric') => API_KEY !== 'YOUR_OP
     })]) :
     getOpenMeteoByCity(city, units);
 
-export const getWeatherByCoordinates = (latitude, longitude, units = 'metric', place = {}) => API_KEY !== 'YOUR_OPENWEATHERMAP_API_KEY' ?
+export const getWeatherByCoordinates = async (latitude, longitude, units = 'metric', place = {}) => (await getServerConfig()).openWeatherConfigured ?
     Promise.all([request('weather', {
         lat: latitude,
         lon: longitude,
@@ -71,13 +81,13 @@ export async function searchLocations(query, countryCode) {
         format: 'json'
     });
     if (countryCode) params.set('countryCode', countryCode);
-    const response = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${params}`);
+    const response = await fetch(`/api/geocoding/search?${params}`);
     if (!response.ok) throw new Error('Location search is unavailable.');
     return (await response.json()).results || [];
 }
 
 export async function getCurrencies() {
-    const response = await fetch(`${EXCHANGE_RATE_URL}/currencies`);
+    const response = await fetch(`${EXCHANGE_RATE_URL}/codes`);
     if (!response.ok) throw new Error('Currency list is unavailable. Please try again later.');
     return response.json();
 }
@@ -87,7 +97,7 @@ export async function getExchangeRate(base, quote) {
         base,
         symbols: quote
     });
-    const response = await fetch(`${EXCHANGE_RATE_URL}/latest?${params}`);
+    const response = await fetch(`${EXCHANGE_RATE_URL}/exchange?${params}`);
     if (!response.ok) throw new Error('Exchange rate is unavailable. Please try again later.');
     const data = await response.json();
     const rate = data.rates?.[quote];
@@ -107,7 +117,17 @@ async function getOpenMeteoByCity(city, units) {
 
 async function getOpenMeteoByCoordinates(latitude, longitude, units, place = {}) {
     const temperatureUnit = units === 'imperial' ? 'fahrenheit' : 'celsius';
-    const response = await fetch(`${OPEN_METEO_URL}?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&temperature_unit=${temperatureUnit}&wind_speed_unit=kmh&timezone=auto&forecast_days=6`);
+    const params = new URLSearchParams({
+        latitude,
+        longitude,
+        current: 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m',
+        daily: 'weather_code,temperature_2m_max,temperature_2m_min',
+        temperature_unit: temperatureUnit,
+        wind_speed_unit: 'kmh',
+        timezone: 'auto',
+        forecast_days: '6'
+    });
+    const response = await fetch(`${OPEN_METEO_URL}?${params}`);
     if (!response.ok) throw new Error('Weather service is unavailable.');
     const data = await response.json();
     const currentCondition = openMeteoCondition(data.current.weather_code);

@@ -28,10 +28,10 @@ const curatedBudgets = {
     }
 };
 
-const COUNTRY_DATA_URL = 'https://raw.githubusercontent.com/annexare/Countries/master/dist/countries.min.json';
-const WIKIPEDIA_API_URL = 'https://en.wikipedia.org/w/api.php';
-const WIKIDATA_API_URL = 'https://www.wikidata.org/w/api.php';
-const USD_RATES_URL = 'https://open.er-api.com/v6/latest/USD';
+const COUNTRY_DATA_URL = '/api/countries';
+const WIKIPEDIA_API_URL = '/api/wikipedia';
+const WIKIDATA_API_URL = '/api/wikidata';
+const USD_RATES_URL = '/api/currency-rates/latest/USD';
 
 let countryDirectoryRequest;
 let usdRatesRequest;
@@ -396,8 +396,9 @@ async function getUsdRates() {
     if (!usdRatesRequest) {
         usdRatesRequest = fetchJson(USD_RATES_URL, 'Currency estimates are unavailable.')
             .then((data) => {
-                if (data.result !== 'success' || !data.rates) throw new Error('The currency service returned invalid exchange rates.');
-                return data.rates;
+                const rates = data.rates || data.conversion_rates;
+                if (data.result === 'error' || !rates) throw new Error('The currency service returned invalid exchange rates.');
+                return rates;
             })
             .catch((error) => {
                 usdRatesRequest = undefined;

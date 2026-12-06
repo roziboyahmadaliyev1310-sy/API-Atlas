@@ -1,5 +1,3 @@
-const EXCHANGE_KEY = 'YOUR_EXCHANGERATE_API_KEY';
-const fiatSymbols = ['USD', 'EUR', 'GBP', 'JPY', 'CAD', 'AUD'];
 const cryptoIds = {
     BTC: 'bitcoin',
     ETH: 'ethereum',
@@ -7,9 +5,7 @@ const cryptoIds = {
 };
 export const isCrypto = (symbol) => Boolean(cryptoIds[symbol]);
 export const getFiatRates = async (base) => {
-    const url = EXCHANGE_KEY === 'YOUR_EXCHANGERATE_API_KEY' ?
-        `https://open.er-api.com/v6/latest/${base}` :
-        `https://v6.exchangerate-api.com/v6/${EXCHANGE_KEY}/latest/${base}`;
+    const url = `/api/currency-rates/latest/${encodeURIComponent(base)}`;
     const response = await fetch(url);
     if (!response.ok) throw new Error('Fiat rate service unavailable.');
     const data = await response.json();
@@ -18,7 +14,7 @@ export const getFiatRates = async (base) => {
     return data;
 };
 export const getCryptoPrices = async () => {
-    const response = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd,eur,gbp,jpy,cad,aud');
+    const response = await fetch('/api/crypto/prices');
     if (!response.ok) throw new Error('Crypto rate service unavailable.');
     return response.json();
 };
@@ -46,7 +42,10 @@ export const getHistorical = async (from, to) => {
     const coin = cryptoIds[from] || cryptoIds[to];
     if (coin) {
         const vs = (isCrypto(to) ? 'usd' : to).toLowerCase();
-        const data = await fetch(`https://api.coingecko.com/api/v3/coins/${coin}/market_chart?vs_currency=${vs}&days=7`).then((r) => r.json());
+        const data = await fetch(`/api/crypto/coins/${coin}/market_chart?vs_currency=${vs}&days=7`).then((response) => {
+            if (!response.ok) throw new Error('Historical crypto rates are unavailable.');
+            return response.json();
+        });
         return data.prices.filter((_, i) => i % 12 === 0).map((point) => point[1]);
     }
     return Array.from({

@@ -13,20 +13,21 @@ The trip planner gets country/capital data from [Countries](https://github.com/a
 
 ## Run
 
-Because the apps use ES modules, serve the repository over HTTP instead of opening files directly:
+The Node.js backend serves the apps and proxies external API requests. Use Node.js 20.6 or newer:
 
 ```sh
-python3 -m http.server 8000
+cp .env.example .env
+npm start
 ```
 
-Then open `http://localhost:8000/` and choose an app folder. The project has no build step.
+Open `http://localhost:8000/`. For live backend reloads during development, use `npm run dev`.
 
 ## API keys
 
-Add keys in the relevant `api.js` file:
+The optional API keys are read by the backend from `.env`; they are not exposed in browser code:
 
-- Weather: Open-Meteo works immediately; add an OpenWeatherMap key in `weather-travel/api.js` if you prefer that provider.
-- Currency: ExchangeRate-API key in `currency-converter/api.js`. Crypto data uses CoinGecko.
-- Media: TMDB key in `media-library/api.js`. Google Books requires no key for basic use.
+- `TMDB_API_KEY` enables movie search in the media library. Book search works without a key.
+- `OPENWEATHERMAP_API_KEY` enables OpenWeatherMap; without it, weather uses Open-Meteo.
+- `EXCHANGERATE_API_KEY` optionally selects ExchangeRate-API; without it, fiat rates use the open.er-api service.
 
-The interfaces show a useful setup state when a key is missing rather than failing silently.
+Do not commit `.env`. The backend exposes only fixed, read-only routes for the services used by the apps.

@@ -1,9 +1,23 @@
-const TMDB_KEY = 'YOUR_TMDB_API_KEY';
 const poster = (path) => path ? `https://image.tmdb.org/t/p/w500${path}` : '';
+let serverConfigRequest;
+async function isTmdbConfigured() {
+    if (!serverConfigRequest) {
+        serverConfigRequest = fetch('/api/config')
+            .then((response) => {
+                if (!response.ok) throw new Error('Backend configuration is unavailable.');
+                return response.json();
+            })
+            .then((config) => config.tmdbConfigured)
+            .catch((error) => {
+                serverConfigRequest = undefined;
+                throw error;
+            });
+    }
+    return serverConfigRequest;
+}
 export async function searchMovies(query = 'popular', filters = {}) {
-    if (TMDB_KEY === 'YOUR_TMDB_API_KEY') return [];
+    if (!await isTmdbConfigured()) return [];
     const params = new URLSearchParams({
-        api_key: TMDB_KEY,
         query,
         ...(filters.genre && {
             with_genres: filters.genre
@@ -12,7 +26,7 @@ export async function searchMovies(query = 'popular', filters = {}) {
             year: filters.year
         })
     });
-    const response = await fetch(`https://api.themoviedb.org/3/search/movie?${params}`);
+    const response = await fetch(`/api/tmdb/search/movie?${params}`);
     if (!response.ok) throw new Error('Movie service unavailable.');
     const data = await response.json();
     return data.results.map((item) => ({
@@ -27,7 +41,8 @@ export async function searchMovies(query = 'popular', filters = {}) {
     }));
 }
 export async function searchBooks(query) {
-    const response = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=20`);
+    const params = new URLSearchParams({ q: query, maxResults: '20' });
+    const response = await fetch(`/api/books/search?${params}`);
     if (!response.ok) throw new Error('Book service unavailable.');
     const data = await response.json();
     return (data.items || []).map((item) => {
@@ -46,7 +61,7 @@ export async function searchBooks(query) {
     });
 }
 export async function getMovieDetails(id) {
-    const response = await fetch(`https://api.themoviedb.org/3/movie/${id}?api_key=${TMDB_KEY}`);
+    const response = await fetch(`/api/tmdb/movie/${encodeURIComponent(id)}`);
     if (!response.ok) throw new Error('Could not load details.');
     return response.json();
 }
@@ -57,7 +72,7 @@ export const demoStories = [{
     year: '—',
     rating: '★',
     image: '',
-    summary: 'Add a TMDB key in api.js to search the full film catalogue.'
+    summary: 'Set TMDB_API_KEY on the backend to search the full film catalogue.'
 }, {
     id: 'demo-2',
     type: 'book',
